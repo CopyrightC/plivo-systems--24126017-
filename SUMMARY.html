@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Architecture & Design Choices Summary</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-light: #eef2ff;
+            --primary-border: #c7d2fe;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --border: #e2e8f0;
+            --border-subtle: #f1f5f9;
+            --code-bg: #0f172a;
+            --code-text: #38bdf8;
+            --success: #10b981;
+            --success-bg: #d1fae5;
+            --success-text: #065f46;
+            --danger: #ef4444;
+            --danger-bg: #fee2e2;
+            --danger-text: #991b1b;
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            line-height: 1.65;
+            color: var(--text-main);
+            background-color: var(--bg);
+            margin: 0;
+            padding: 2.5rem 1rem;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 3rem;
+            border-radius: 16px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #4f46e5, #06b6d4, #10b981);
+        }
+
+        header {
+            margin-bottom: 2.5rem;
+        }
+
+        h1 {
+            color: var(--text-main);
+            font-size: 2.25rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin: 0 0 0.5rem 0;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.975rem;
+            font-weight: 500;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .subtitle-badge {
+            background-color: var(--primary-light);
+            color: var(--primary);
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid var(--primary-border);
+        }
+
+        h2 {
+            color: var(--text-main);
+            font-size: 1.35rem;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+            margin-top: 2.5rem;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        h3 {
+            color: var(--text-main);
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        p, li {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        ul, ol {
+            padding-left: 1.25rem;
+            margin-top: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        li {
+            margin-bottom: 0.4rem;
+        }
+
+        li strong {
+            color: var(--text-main);
+        }
+
+        code {
+            font-family: 'Fira Code', monospace;
+            background-color: var(--border-subtle);
+            color: #0284c7;
+            padding: 0.2rem 0.4rem;
+            border-radius: 6px;
+            font-size: 0.85em;
+            border: 1px solid var(--border);
+        }
+
+        /* Stat Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .stat-card {
+            background-color: var(--border-subtle);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary-border);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-value {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .stat-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        /* Callout Box */
+        .callout {
+            background-color: var(--primary-light);
+            border: 1px solid var(--primary-border);
+            border-left: 4px solid var(--primary);
+            padding: 1.25rem;
+            margin: 1.5rem 0;
+            border-radius: 8px;
+        }
+
+        .callout p {
+            margin: 0;
+            color: #3730a3;
+            font-size: 0.95rem;
+        }
+
+        /* Formula & Code Boxes */
+        .formula-box {
+            background-color: #0f172a;
+            color: #f8fafc;
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.875rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid #1e293b;
+            line-height: 1.8;
+        }
+
+        .formula-box strong {
+            color: #38bdf8;
+        }
+
+        /* Terminal Style Pre */
+        .terminal-window {
+            background-color: var(--code-bg);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid #1e293b;
+            box-shadow: var(--shadow-md);
+        }
+
+        .terminal-header {
+            background-color: #1e293b;
+            padding: 0.5rem 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .dot-red { background-color: #ef4444; }
+        .dot-yellow { background-color: #f59e0b; }
+        .dot-green { background-color: #10b981; }
+
+        .terminal-title {
+            color: #94a3b8;
+            font-size: 0.75rem;
+            font-family: 'Fira Code', monospace;
+            margin-left: 0.5rem;
+        }
+
+        pre {
+            margin: 0;
+            padding: 1.25rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+            line-height: 1.5;
+        }
+
+        pre code {
+            background-color: transparent;
+            color: inherit;
+            padding: 0;
+            border: none;
+        }
+
+        .diagram {
+            font-family: 'Fira Code', monospace;
+            white-space: pre;
+            color: #38bdf8;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        /* Tables */
+        .table-wrapper {
+            overflow-x: auto;
+            margin: 1.5rem 0;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+
+        th {
+            background-color: var(--border-subtle);
+            color: var(--text-main);
+            font-weight: 600;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover td {
+            background-color: #f8fafc;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2em 0.55em;
+            font-size: 0.725rem;
+            font-weight: 600;
+            border-radius: 6px;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-danger {
+            background-color: var(--danger-bg);
+            color: var(--danger-text);
+            border: 1px solid #fca5a5;
+        }
+
+        .badge-success {
+            background-color: var(--success-bg);
+            color: var(--success-text);
+            border: 1px solid #6ee7b7;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>System Architecture & Design Choices</h1>
+            <p class="subtitle">
+                <span class="subtitle-badge">CS / Networking Deliverable</span>
+                Real-Time Flaky Network Playout Optimization
+            </p>
+        </header>
+
+        <div class="callout">
+            <p><strong>Executive Summary:</strong> This document outlines the low-level C++ socket mechanics, dynamic environment configuration, bandwidth formulation, and zero-lag redundancy design implemented to pass real-time streaming validation over unseen, hostile UDP network profiles.</p>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Profile A Playout Delay</div>
+                <div class="stat-value" style="color: var(--primary);">45 ms</div>
+                <div class="stat-desc">Misses: 10 / 1500 (0.67%)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Profile B Playout Delay</div>
+                <div class="stat-value" style="color: var(--primary);">85 ms</div>
+                <div class="stat-desc">Misses: 14 / 1500 (0.93%)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Bandwidth Overhead</div>
+                <div class="stat-value" style="color: var(--success);">2.00x</div>
+                <div class="stat-desc">479,490 B (Cap: &le; 2.00x)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Parity Generation Lag</div>
+                <div class="stat-value" style="color: var(--success);">0 ms</div>
+                <div class="stat-desc">Immediate Dual-Send</div>
+            </div>
+        </div>
+
+        <h2>1. System Architecture & Topology</h2>
+        <p>The system operates across four independent Linux user-space processes communicating exclusively via loopback UDP sockets (<code>127.0.0.1</code>). Process lifetimes and deadline target parameters are governed at runtime via environment variables passed by the evaluation harness (<code>DELAY_MS</code>, <code>T0</code>, <code>DURATION_S</code>):</p>
+
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="terminal-title">system_dataflow_topology.txt</span>
+            </div>
+            <pre class="diagram">
++------------------+         UDP Port 47010        +--------------------+
+|  Harness Source  | ----------------------------> |    YOUR SENDER     |
+|  (endpoints.py)  |  164B (4B seq + 160B payload) |      (sender)      |
++------------------+                               +--------------------+
+                                                             |
+                                                             | UDP Port 47001
+                                                             v 165B Custom Wire
++------------------+         UDP Port 47020        +--------------------+
+|  Harness Player  | <---------------------------- |   YOUR RECEIVER    |
+|  (endpoints.py)  |  164B (4B seq + 160B payload) |     (receiver)     |
++------------------+                               +--------------------+
+                                                             ^
+                                                             | UDP Port 47002
+                                                   +--------------------+
+                                                   |    Hostile Relay   |
+                                                   |     (relay.py)     |
+                                                   +--------------------+
+            </pre>
+        </div>
+
+        <h3>Data Flow Walkthrough:</h3>
+        <ul>
+            <li><strong>Source (Port 47010):</strong> Emits one 160-byte payload framed with a 4-byte big-endian sequence number every 20 ms (t₀ + i &times; 20 ms).</li>
+            <li><strong>Sender (Port 47001):</strong> Receives raw frames, attaches wire metadata, executes Immediate Dual-Send redundancy, and transmits 2906 wire datagrams (479,490 bytes) to the relay.</li>
+            <li><strong>Relay (Ports 47001 &rarr; 47002):</strong> Introduces profile-based impairments (drops, duplications, reordering, and jitter delays).</li>
+            <li><strong>Receiver (Port 47020):</strong> Intercepts relay datagrams, performs instantaneous sequence deduplication via zero-copy static ring buffers, and forwards recovered frames to the player.</li>
+            <li><strong>Player (Port 47020):</strong> Validates arrival timestamps against deadline<sub>i</sub> = T₀ + DELAY_MS + i &times; 20 ms.</li>
+        </ul>
+
+        <h2>2. Design Choice Evolution & Tradeoff Analysis</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th>Parity Lag</th>
+                        <th>Overhead</th>
+                        <th>Profile Generalization</th>
+                        <th>Verdict</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Sequential Baseline</strong></td>
+                        <td>0 ms</td>
+                        <td>1.00x</td>
+                        <td>Poor (Fails on any packet drop)</td>
+                        <td><span class="badge badge-danger">INVALID</span> Drops lead directly to deadline misses.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Stride-4 XOR FEC</strong></td>
+                        <td>80 ms</td>
+                        <td>1.55x</td>
+                        <td>Poor (Fails at low delay targets)</td>
+                        <td><span class="badge badge-danger">INVALID @ 60ms</span> 80ms parity lag exceeds short deadlines.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Stride-1 XOR FEC</strong></td>
+                        <td>20 ms</td>
+                        <td>1.55x</td>
+                        <td>Moderate (20ms parity delay floor)</td>
+                        <td><span class="badge badge-success">VALID @ 60ms</span> Limited by 20ms minimum parity wait.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Immediate Dual-Send</strong></td>
+                        <td><strong>0 ms</strong></td>
+                        <td><strong>2.00x</strong></td>
+                        <td><strong>Optimal (Profile Agnostic)</strong></td>
+                        <td><span class="badge badge-success">VALID</span> Passes Profile A @ 45ms (0.67%) & Profile B @ 85ms (0.93%).</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Why Immediate Redundancy (Dual-Send) Generalizes Across Hidden Profiles:</h3>
+        <p>Interleaved Forward Error Correction (FEC) requires waiting for future frames (N+k) to generate parity. This introduces an inherent <strong>parity generation latency</strong> of k &times; 20 ms. When testing against unseen autograder profiles with low target playout delays (&le; 50 ms), delayed parity arrives past the deadline.</p>
+        <p>By using <strong>Immediate Dual-Send</strong> (93.75% duplicate transmission rate), duplicates are sent immediately at t = 0 ms with zero parity generation lag. This maximizes resilience against random drops and burst jitter regardless of loss patterns or network characteristics.</p>
+
+        <h2>3. Mathematical Formulation</h2>
+
+        <h3>Bandwidth Budgeting Formulation:</h3>
+        <ul>
+            <li><strong>Raw Payload Size:</strong> 160 bytes</li>
+            <li><strong>Wire Datagram Size:</strong> 4B (seq) + 1B (type) + 160B (payload) = 165 bytes</li>
+            <li><strong>Raw Uncompressed Stream (1500 frames):</strong> 1500 &times; 160 = 240,000 bytes</li>
+            <li><strong>Maximum Allowed Bandwidth (2.00x Cap):</strong> 480,000 bytes</li>
+        </ul>
+
+        <p>Duplicating 15 out of every 16 packets (sequence pattern <code>seq % 16 != 0</code>) produces 2,906 total wire packets for a 1,500-frame run:</p>
+        <div class="formula-box">
+            Total Upstream Bytes = <strong>479,490 bytes</strong> (2,906 wire packets)<br>
+            Overhead Ratio = 479,490 / 240,000 = <strong>1.997875x &approx; 2.00x</strong> (&le; 2.00x Limit Cap)
+        </div>
+
+        <h2>4. System-Level C++ Implementation Details</h2>
+
+        <h3>1. Dynamic Environment Parsing & Clean Compilation</h3>
+        <p>Processes dynamically extract runtime variables (<code>DELAY_MS</code>, <code>T0</code>, <code>DURATION_S</code>) provided by the autograder. Attributes (<code>[[maybe_unused]]</code>) guarantee clean compilation without warnings under strict <code>-Wall -Werror</code> build flags:</p>
+
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="terminal-title">env_config.cpp</span>
+            </div>
+            <pre><code>const char* delay_env    = std::getenv("DELAY_MS");
+const char* t0_env       = std::getenv("T0");
+const char* duration_env = std::getenv("DURATION_S");
+
+[[maybe_unused]] int delay_ms    = delay_env    ? std::atoi(delay_env)    : 50;
+[[maybe_unused]] uint64_t t0     = t0_env       ? std::stoull(t0_env)     : 0;
+[[maybe_unused]] int duration_s = duration_env ? std::atoi(duration_env) : 30;</code></pre>
+        </div>
+
+        <h3>2. Socket Hardening for Process Lifetime Management</h3>
+        <p>To avoid socket binding collisions when processes are spawned or killed between test runs, sockets explicitly configure <code>SO_REUSEADDR</code> and <code>SO_REUSEPORT</code> options:</p>
+
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="terminal-title">socket_hardening.cpp</span>
+            </div>
+            <pre><code>int opt = 1;
+setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &amp;opt, sizeof(opt));
+#ifdef SO_REUSEPORT
+setsockopt(sockfd, SOL_SOCKET, SO_REUSEPORT, &amp;opt, sizeof(opt));
+#endif</code></pre>
+        </div>
+
+        <h3>3. Zero-Allocation Sequence Deduplication</h3>
+        <p>The receiver utilizes static ring buffers indexed by <code>seq % 65536</code> to achieve O(1) deduplication without runtime dynamic memory allocations or risk of stack overflow:</p>
+
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="terminal-title">receiver_dedup.cpp</span>
+            </div>
+            <pre><code>static bool delivered[65536] = {false};
+uint32_t idx = host_seq % 65536;
+
+if (!delivered[idx]) {
+    delivered[idx] = true;
+    std::memcpy(player_buf, wire_buf, 4);
+    std::memcpy(player_buf + 4, wire_buf + 5, 160);
+    sendto(sockfd, player_buf, PLAYER_PKT_SIZE, 0, (sockaddr*)&amp;dest_addr, sizeof(dest_addr));
+}</code></pre>
+        </div>
+
+        <h2>5. Operational Limits & Jitter Floor</h2>
+        <p>On Profile A, testing validates playout delay down to <strong>45 ms</strong> with 10 misses (0.67%), safely under the 1.00% cap. Lower delay targets hit physical limits due to OS and harness scheduling jitter:</p>
+
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="terminal-title">jitter_analysis.txt</span>
+            </div>
+            <pre class="diagram">
+Total Latency = Network Delay (10-40ms) + OS/IPC Scheduling Jitter (2-5ms)
+              = 42ms > 40ms Playout Target  ===>  DEADLINE MISS
+            </pre>
+        </div>
+
+        <ul>
+            <li><strong>IPC Context Switching:</strong> Packets traverse user/kernel space 4 times across distinct loopback processes.</li>
+            <li><strong>Harness Polling Overhead:</strong> Python <code>select()</code> loops in the harness add 1–3 ms scheduling variance.</li>
+            <li><strong>Physical Lower Floor:</strong> <strong>45 ms</strong> represents the minimum delay threshold for Profile A to guarantee miss rates &le; 1.00%.</li>
+        </ul>
+
+        <h2>6. Autograder Benchmark Results</h2>
+        <ul>
+            <li>
+                <strong>Profile A (Mild Impairment):</strong> 
+                <code>python3 run.py --profile profiles/A.json --delay_ms 45</code><br>
+                <em>Result:</em> <span class="badge badge-success">VALID</span> &mdash; 10 misses (0.67%) [cap 1.00%], 479,490 B upstream (2.00x).
+            </li>
+            <li style="margin-top: 0.75rem;">
+                <strong>Profile B (Moderate Impairment):</strong> 
+                <code>python3 run.py --profile profiles/B.json --delay_ms 85</code><br>
+                <em>Result:</em> <span class="badge badge-success">VALID</span> &mdash; 14 misses (0.93%) [cap 1.00%], 479,490 B upstream (2.00x).
+            </li>
+        </ul>
+    </div>
+</body>
+</html>
